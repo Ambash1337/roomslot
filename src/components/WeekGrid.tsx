@@ -57,6 +57,7 @@ function bookingHref(roomId: string, dateKey: string, time: string) {
 
 export default function WeekGrid() {
   const [weekStart, setWeekStart] = useState(() => mondayOf(moscowDateKey()));
+  const [selectedDay, setSelectedDay] = useState(weekStart);
   const [selectedRoom, setSelectedRoom] = useState("all");
   const [rooms, setRooms] = useState<Room[]>([]);
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -109,7 +110,9 @@ export default function WeekGrid() {
   }, [selectedRoom, weekEnd, weekStart]);
 
   function moveWeek(offset: number) {
-    setWeekStart((current) => shiftDate(current, offset * 7));
+    const nextWeek = shiftDate(weekStart, offset * 7);
+    setWeekStart(nextWeek);
+    setSelectedDay(nextWeek);
   }
 
   return (
@@ -168,7 +171,7 @@ export default function WeekGrid() {
 
       <div
         aria-busy={loading}
-        className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm"
+        className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm md:block"
       >
         <div
           className="grid min-w-[980px]"
@@ -260,6 +263,73 @@ export default function WeekGrid() {
                 </div>
               );
             })}
+        </div>
+      </div>
+
+      <div className="block rounded-xl border border-slate-200 bg-white p-3 shadow-sm md:hidden">
+        <div aria-label="Дни недели" className="grid grid-cols-4 gap-2">
+          {weekDays.map((dateKey) => {
+            const isSelected = dateKey === selectedDay;
+            return (
+              <button
+                key={dateKey}
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() => setSelectedDay(dateKey)}
+                className={`min-h-[44px] rounded-lg border px-2 text-xs font-semibold capitalize focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 ${
+                  isSelected
+                    ? "border-blue-700 bg-blue-700 text-white"
+                    : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-blue-50"
+                }`}
+              >
+                {new Intl.DateTimeFormat("ru-RU", {
+                  timeZone: MOSCOW_TIME_ZONE,
+                  weekday: "short",
+                  day: "numeric",
+                }).format(new Date(`${dateKey}T12:00:00+03:00`))}
+              </button>
+            );
+          })}
+        </div>
+
+        <h3 className="mb-2 mt-5 text-base font-semibold capitalize text-slate-900">
+          {dayLabel(selectedDay, "long")}
+        </h3>
+        <div className="divide-y divide-slate-100">
+          {SLOTS.map((time) => {
+            const slotStart = slotIso(selectedDay, time);
+            const slotFinish = slotIso(selectedDay, slotEnd(time));
+            const overlapping = bookings.filter(
+              (booking) => booking.startAt < slotFinish && booking.endAt > slotStart,
+            );
+            const occupied = selectedRoom !== "all" && overlapping.length > 0;
+
+            return (
+              <div key={`${selectedDay}-${time}`} className="flex min-h-[52px] items-center gap-3 py-2">
+                <span className="w-12 shrink-0 text-sm font-medium tabular-nums text-slate-600">
+                  {time}
+                </span>
+                {occupied ? (
+                  <div className="min-w-0 flex-1 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-900">
+                    <span className="font-semibold">Занято</span>
+                    {overlapping[0] && <span className="ml-2 truncate">{overlapping[0].title}</span>}
+                  </div>
+                ) : (
+                  <Link
+                    href={bookingHref(selectedRoom, selectedDay, time)}
+                    className="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 text-sm text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+                  >
+                    <span>
+                      {selectedRoom === "all" && overlapping.length > 0
+                        ? `Есть занятость (${overlapping.length})`
+                        : "Свободное время"}
+                    </span>
+                    <span aria-hidden="true" className="shrink-0 text-blue-700">Выбрать →</span>
+                  </Link>
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
 
