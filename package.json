@@ -5,9 +5,12 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start",
+    "start": "node scripts/start-local.mjs",
     "lint": "eslint",
-    "seed": "tsx scripts/seed.ts"
+    "seed": "tsx scripts/seed.ts",
+    "init:demo": "node scripts/init-demo.mjs",
+    "test": "node --import tsx --test scripts/defense.test.ts",
+    "build:demo": "next build --webpack"
   },
   "dependencies": {
     "better-sqlite3": "^13.2.0",
