@@ -10,6 +10,12 @@ export async function GET(req: NextRequest) {
   const to = sp.get("to");
   const status = sp.get("status");
 
+  if ((roomId && (!Number.isInteger(Number(roomId)) || Number(roomId) <= 0)) ||
+      (status && !["all","confirmed","canceled"].includes(status)) ||
+      (from && !Number.isFinite(Date.parse(from))) || (to && !Number.isFinite(Date.parse(to))) ||
+      (from && to && Date.parse(from) >= Date.parse(to))) {
+    return NextResponse.json({error:{code:"BAD_FILTER",message:"Проверьте период и статус"}},{status:400});
+  }
   const where: string[] = ["1=1"];
   const params: unknown[] = [];
   if (roomId) { where.push("b.room_id = ?"); params.push(Number(roomId)); }

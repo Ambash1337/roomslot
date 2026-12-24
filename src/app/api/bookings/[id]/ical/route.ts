@@ -21,7 +21,7 @@ export async function GET(
               b.organizer_name AS organizerName, b.start_at AS startAt, b.end_at AS endAt
        FROM bookings b
        JOIN rooms r ON r.id = b.room_id
-       WHERE b.id = ?`
+       WHERE b.id = ? AND b.status = 'confirmed'`
     )
     .get(bookingId) as
     | {

@@ -11,6 +11,10 @@ export async function GET(req: NextRequest) {
   const startAt = sp.get("from");
   const endAt = sp.get("to");
 
+  if (!Number.isInteger(minCapacity) || minCapacity < 0 || Boolean(startAt) !== Boolean(endAt) ||
+      (startAt && endAt && !(Date.parse(startAt) < Date.parse(endAt)))) {
+    return NextResponse.json({error:{code:"BAD_FILTER",message:"Проверьте фильтры"}},{status:400});
+  }
   const where: string[] = ["r.is_active = 1"];
   const params: unknown[] = [];
 
@@ -34,7 +38,7 @@ export async function GET(req: NextRequest) {
   const rows = db.prepare(`SELECT r.* FROM rooms r WHERE ${where.join(" AND ")} ORDER BY r.code`).all(...params);
   let rooms = rows.map(mapRoom);
   if (requiredEquip.length > 0) {
-    rooms = rooms.filter((r) => requiredEquip.every((tag) => r.equipment.includes(tag as any)));
+    rooms = rooms.filter((r) => requiredEquip.every((tag) => r.equipment.some(item => item === tag)));
   }
   return NextResponse.json({ rooms });
 }

@@ -1,7 +1,8 @@
 import { db } from "./db";
 import type { BookingPayload, Room } from "@/types/domain";
 
-export function mapRoom(row: any): Room {
+export function mapRoom(value: unknown): Room {
+  const row = value as Omit<Room, "equipment" | "isActive"> & { equipment_json: string; is_active: number };
   return {
     id: row.id,
     code: row.code,

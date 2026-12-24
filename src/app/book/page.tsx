@@ -23,6 +23,9 @@ export default async function BookPage({
         </p>
       </header>
       <BookingForm
+        key={JSON.stringify(params)}
+        notes={[params.note ?? []].flat()}
+        equipment={firstValue(params.equipment)}
         initialRoomId={firstValue(params.roomId)}
         initialDate={firstValue(params.date)}
         initialStart={firstValue(params.start)}

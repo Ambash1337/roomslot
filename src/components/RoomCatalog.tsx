@@ -17,14 +17,17 @@ const equipmentLabels: Record<EquipmentTag, string> = {
 export default function RoomCatalog() {
   const searchParams = useSearchParams();
   const query = searchParams.toString();
+  return <Results key={query} query={query} />;
+}
+
+function Results({ query }: { query: string }) {
   const [rooms, setRooms] = useState<Room[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    setError(false);
+
 
     api
       .getRooms(query)
@@ -68,7 +71,7 @@ export default function RoomCatalog() {
       ) : rooms.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
           <p className="font-medium text-slate-800">По этим условиям аудиторий не найдено</p>
-          <p className="mt-1 text-sm text-slate-500">Измените фильтры и попробуйте ещё раз.</p>
+          <p className="mt-1 text-sm text-slate-500"><Link href="/" className="text-blue-700 underline">Сбросить фильтры</Link></p>
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">

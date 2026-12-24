@@ -23,7 +23,10 @@ function formatDate(iso: string) {
 
 export default function RoomPage() {
   const params = useParams<{ id: string }>();
-  const roomId = Number(params.id);
+  return <Details key={params.id} roomId={Number(params.id)} />;
+}
+
+function Details({ roomId }: { roomId: number }) {
   const [room, setRoom] = useState<Room | null>(null);
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
@@ -31,20 +34,14 @@ export default function RoomPage() {
 
   useEffect(() => {
     let active = true;
-    if (!Number.isInteger(roomId) || roomId <= 0) {
-      setError("Некорректный номер аудитории.");
-      setLoading(false);
-      return;
-    }
 
-    setLoading(true);
-    setError("");
     api
       .getRoom(roomId)
       .then((result) => {
         if (!active) return;
         setRoom(result.room);
-        setBookings(result.bookings);
+        const now = Date.now();
+        setBookings(result.bookings.filter(b => Date.parse(b.endAt) > now && Date.parse(b.startAt) < now + 7 * 86400000));
       })
       .catch(() => {
         if (active) setError("Не удалось загрузить аудиторию. Возможно, она не найдена.");
@@ -58,9 +55,7 @@ export default function RoomPage() {
     };
   }, [roomId]);
 
-  const upcomingBookings = bookings
-    .filter((booking) => new Date(booking.startAt).getTime() >= Date.now())
-    .slice(0, 7);
+  const upcomingBookings = bookings;
 
   return (
     <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
@@ -129,7 +124,7 @@ export default function RoomPage() {
           </section>
 
           <section aria-labelledby="room-bookings-title" className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-            <p className="text-sm font-medium text-blue-700">Ближайшее расписание</p>
+            <p className="text-sm font-medium text-blue-700">Ближайшие 7 дней · МСК</p>
             <h2 id="room-bookings-title" className="mt-1 text-xl font-bold text-slate-950">
               Брони аудитории
             </h2>

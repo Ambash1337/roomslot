@@ -56,7 +56,7 @@ export class AiProviderError extends Error {
 
 export const AI_TIMEOUT_MS = 12_000;
 
-const OLLAMA_JSON_SCHEMA = {
+export const OLLAMA_JSON_SCHEMA = {
     type: "object",
     properties: {
         exact_date: { type: ["string", "null"] },
@@ -88,8 +88,9 @@ const OLLAMA_JSON_SCHEMA = {
     ],
 };
 
-function buildSystemPrompt(referenceDate: string): string {
+export function buildSystemPrompt(referenceDate: string): string {
     return `Ты парсер запросов на бронирование аудиторий. Верни ТОЛЬКО валидный JSON по схеме.
+Все отсутствующие значения — null, оборудование — [] при отсутствии. Не добавляй оборудование, которого нет в запросе.
 Базовая дата (Europe/Moscow): ${referenceDate}.
 
 Правила извлечения даты (заполняй только одно наиболее подходящее поле, остальные null):
@@ -99,6 +100,8 @@ function buildSystemPrompt(referenceDate: string): string {
 Не вычисляй календарные сдвиги вручную для относительных слов — используй date_offset_days или target_weekday.
 
 Правила времени:
+- Понимай смысл фразы. Считай, что завтрак заканчивается в 10:00, обед в 14:00, ужин в 19:30. Для косвенного времени предложи разумное начало по Москве в пределах 08:00–21:00. Примеры: "после завтрака" → start_time "10:00", "после ужина" → "19:30", "за час до полудня" → "11:00", "к концу рабочего дня" → "17:00".
+- Без указания конца end_time=null. Без явной длительности duration_minutes=null. Если времени нет, все временные поля null.
 - start_time и end_time строго в формате HH:MM (24 часа). Например "полтретьего" -> "14:30", "в 6 вечера" -> "18:00".
 - Если указана длительность ("на час" -> 60, "на полтора часа" -> 90, "на два часа" -> 120), заполни duration_minutes.
 - Если указано только время суток: "утром" -> "morning", "после обеда" -> "afternoon", "вечером" -> "evening".
@@ -113,10 +116,98 @@ function buildSystemPrompt(referenceDate: string): string {
 attendees_count — целое число участников (например "на троих" -> 3), либо null если не указано.`;
 }
 
-function normalizeRawIntent(input: unknown): RawParsedIntent {
-    const parsed = RawAiSchema.parse(input);
-    const uniqueEquipment = Array.from(new Set(parsed.equipment)) as EquipmentTag[];
-    return { ...parsed, equipment: uniqueEquipment };
+const mentions: Record<EquipmentTag, RegExp> = {
+    projector: /проектор|экран|projector/u,
+    whiteboard: /доск|досок|whiteboard/u,
+    computers: /компьютер|computers|(?<!\p{L})пк(?!\p{L})/u,
+    microphone: /микрофон|microphone/u,
+    vcs: /вкс|зум|zoom|видеозвон|видеоконференц|созвон|vcs/u,
+};
+
+function mentionedTags(query: string) {
+    const text = query.toLowerCase().replaceAll("ё", "е");
+    return EQUIPMENT_TAGS.filter(tag => mentions[tag].test(text));
+}
+
+// Ограничиваем форму ответа признаками фразы, значения извлекает модель.
+export function schemaFor(query: string) {
+    const q = query.toLowerCase().replaceAll("ё", "е");
+    const tags = mentionedTags(q);
+    const properties: Record<string, unknown> = { ...OLLAMA_JSON_SCHEMA.properties };
+    const absent = {type:"null"};
+    if (!/\d+[./-]\d+|январ|феврал|марта|апрел|мая|июн|июл|август|сентябр|октябр|ноябр|декабр/.test(q))
+        properties.exact_date = absent;
+    if (!/сегодня|завтра(?!\p{L})|через/u.test(q)) properties.date_offset_days = absent;
+    if (!/понедельник|вторник|сред[ау]|четверг|пятниц|суббот|воскресен/.test(q)) properties.target_weekday = absent;
+    // Keep time fields open even when the phrase has no digits or familiar keywords.
+    const clock = {type:["string","null"], pattern:"^([01][0-9]|2[0-3]):[0-5][0-9]$"};
+    properties.start_time = clock;
+    properties.end_time = /(?:^|\s)(?:до|по)\s|[-–—]\s*\d/u.test(q) ? clock : absent;
+    if (!/час|минут/.test(q)) properties.duration_minutes = absent;
+    else if (/на\s+(?:\S+\s+)?(?:час|минут)/u.test(q))
+        properties.duration_minutes = {type:"integer", minimum:30, maximum:360};
+    if (!/чел|мест|люд|троих|двоих|участник|гост|студент|персон/.test(q)) properties.attendees_count = absent;
+    if (/\d+\s*(чел|мест|участник|гост|студент|персон)/.test(q))
+        properties.attendees_count = {type:"integer", minimum:1, maximum:200};
+    if (properties.exact_date !== absent && /\d+\s+[а-я]+/.test(q))
+        properties.exact_date = {type:"string",pattern:"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"};
+    if (properties.target_weekday !== absent)
+        properties.target_weekday = {type:"integer",minimum:1,maximum:7};
+    properties.equipment = tags.length
+        ? {type:"array",items:{type:"string",enum:tags},maxItems:tags.length}
+        : {type:"array",maxItems:0,items:{type:"string"}};
+    return {...OLLAMA_JSON_SCHEMA, properties};
+}
+
+export function validateEquipment(values: unknown, allowed: readonly string[]) {
+    const tags = z.array(z.string().trim().toLowerCase()).parse(values);
+    if (tags.some(tag => !allowed.includes(tag))) {
+        throw new AiProviderError("ИИ указал неподтверждённое оборудование. Уточните запрос.");
+    }
+    return [...new Set(tags)];
+}
+
+export function explicitDate(query: string, referenceDate: string) {
+    const match = query.toLowerCase().match(/(?:^|\s)(\d{1,2})\s+(января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)(?:\s+(\d{4}))?(?![а-яё])/u);
+    if (!match) return null;
+    const stem = Object.keys(MONTHS_RU).find(key => match[2].startsWith(key));
+    if (!stem) return null;
+    return z.iso.date().parse([match[3] ?? referenceDate.slice(0,4), MONTHS_RU[stem], match[1].padStart(2,"0")].join("-"));
+}
+
+export function normalizeRawIntent(input: unknown, query?: string, referenceDate?: string): RawParsedIntent {
+    const raw = z.record(z.string(), z.unknown()).parse(input);
+    const allowed = query === undefined ? EQUIPMENT_TAGS : mentionedTags(query);
+    const equipment = validateEquipment(raw.equipment === undefined ? [] : raw.equipment, allowed);
+    const parsed = RawAiSchema.strict().parse({ ...raw, equipment });
+    // A broad part of day has a standard interval. Preserve precise times if supplied.
+    const period = query?.toLowerCase().match(/(?:^|\s)(утром|после обеда|вечером)(?=\s|[.,!?]|$)/u)?.[1];
+    if (query && period && !parsed.duration_minutes
+        && !/\d:\d|(?:^|\s)(?:в|с|к|до)\s+(?:\d|[а-яё]+\s+час)|полтретьего|полудн/iu.test(query)) {
+        parsed.time_of_day = period === "утром" ? "morning" : period === "вечером" ? "evening" : "afternoon";
+        parsed.start_time = null;
+        parsed.end_time = null;
+    }
+    const explicit = query && referenceDate && explicitDate(query, referenceDate);
+    if (explicit) {
+        parsed.exact_date = explicit;
+        parsed.date_offset_days = null;
+        parsed.target_weekday = null;
+    }
+    if (!equipment.length && !Object.values(parsed).some(v => v !== null && !Array.isArray(v))) {
+        throw new AiProviderError("Не удалось определить параметры встречи.");
+    }
+    if (!explicit && query && !parsed.exact_date && !parsed.target_weekday) {
+        const dates = query.toLowerCase().match(/(?<!\p{L})(?:сегодня|завтра|послезавтра)(?!\p{L})/gu);
+        if (dates?.length === 1) {
+            parsed.date_offset_days = ["сегодня", "завтра", "послезавтра"].indexOf(dates[0]);
+        }
+    }
+    if (parsed.exact_date && !z.iso.date().safeParse(parsed.exact_date).success)
+        throw new AiProviderError("Некорректная дата.");
+    if ([parsed.start_time, parsed.end_time].some(t => t && !/^([01]\d|2[0-3]):[0-5]\d$/.test(t)))
+        throw new AiProviderError("Некорректное время.");
+    return parsed;
 }
 
 export async function callOllama(
@@ -137,8 +228,9 @@ export async function callOllama(
             body: JSON.stringify({
                 model,
                 stream: false,
-                format: OLLAMA_JSON_SCHEMA,
-                options: { temperature: 0 },
+                format: schemaFor(query),
+                keep_alive: "30m",
+                options: { temperature: 0, num_predict: 256 },
                 messages: [
                     { role: "system", content: buildSystemPrompt(referenceDate) },
                     { role: "user", content: query },
@@ -156,7 +248,7 @@ export async function callOllama(
             throw new AiProviderError("Пустой ответ от Ollama");
         }
 
-        return normalizeRawIntent(JSON.parse(content));
+        return normalizeRawIntent(JSON.parse(content), query, referenceDate);
     } catch (err: unknown) {
         if (err instanceof Error && err.name === "AbortError") {
             throw new AiTimeoutError();
@@ -164,9 +256,7 @@ export async function callOllama(
         if (err instanceof AiProviderError || err instanceof AiTimeoutError) {
             throw err;
         }
-        throw new AiProviderError(
-            err instanceof Error ? `Ошибка Ollama: ${err.message}` : "Неизвестная ошибка Ollama"
-        );
+        throw new AiProviderError("Не удалось получить корректный ответ ИИ. Заполните форму вручную.");
     } finally {
         clearTimeout(timer);
     }
@@ -337,6 +427,7 @@ export async function callCloud(
             body: JSON.stringify({
                 model,
                 temperature: 0,
+                max_tokens: 256,
                 response_format: { type: "json_object" },
                 messages: [
                     { role: "system", content: buildSystemPrompt(referenceDate) },
@@ -358,7 +449,7 @@ export async function callCloud(
         }
 
         const cleaned = content.replace(/^```json\s*|\s*```$/g, "").trim();
-        return normalizeRawIntent(JSON.parse(cleaned));
+        return normalizeRawIntent(JSON.parse(cleaned), query, referenceDate);
     } catch (err: unknown) {
         if (err instanceof Error && err.name === "AbortError") {
             throw new AiTimeoutError();
@@ -366,9 +457,7 @@ export async function callCloud(
         if (err instanceof AiProviderError || err instanceof AiTimeoutError) {
             throw err;
         }
-        throw new AiProviderError(
-            err instanceof Error ? `Ошибка Cloud AI: ${err.message}` : "Неизвестная ошибка Cloud AI"
-        );
+        throw new AiProviderError("Не удалось получить корректный ответ ИИ. Заполните форму вручную.");
     } finally {
         clearTimeout(timer);
     }
@@ -383,7 +472,7 @@ export async function parseWithProvider(
     query: string,
     referenceDate: string
 ): Promise<{ provider: ActiveAiProvider; raw: RawParsedIntent }> {
-    const mode = (process.env.AI_PROVIDER || "mock").toLowerCase();
+    const mode = (process.env.AI_PROVIDER || "ollama").toLowerCase();
 
     if (mode === "ollama") {
         return { provider: "ollama", raw: await ollamaProvider.parse(query, referenceDate) };
@@ -391,5 +480,6 @@ export async function parseWithProvider(
     if (mode === "cloud") {
         return { provider: "cloud", raw: await cloudProvider.parse(query, referenceDate) };
     }
+    if (mode !== "mock") throw new AiProviderError("Неизвестный провайдер");
     return { provider: "mock", raw: await mockProvider.parse(query, referenceDate) };
 }

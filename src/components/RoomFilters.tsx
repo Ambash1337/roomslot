@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { EquipmentTag } from "@/types/domain";
 
@@ -12,20 +13,21 @@ const equipmentOptions: Array<{ value: EquipmentTag; label: string }> = [
 ];
 
 export default function RoomFilters() {
+  const [expanded, setExpanded] = useState(false);
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
   function updateParam(key: string, value: string) {
-    const params = new URLSearchParams(searchParams.toString());
+    const params = new URLSearchParams(window.location.search);
     if (value) params.set(key, value);
     else params.delete(key);
     const query = params.toString();
-    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+    window.history.pushState(null, "", query ? pathname + "?" + query : pathname);
   }
 
   function toggleEquipment(tag: EquipmentTag, checked: boolean) {
-    const params = new URLSearchParams(searchParams.toString());
+    const params = new URLSearchParams(window.location.search);
     const selected = new Set(params.get("equipment")?.split(",").filter(Boolean));
     if (checked) selected.add(tag);
     else selected.delete(tag);
@@ -35,7 +37,7 @@ export default function RoomFilters() {
     else params.delete("equipment");
 
     const query = params.toString();
-    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+    window.history.pushState(null, "", query ? pathname + "?" + query : pathname);
   }
 
   const selectedEquipment = new Set(
@@ -49,18 +51,19 @@ export default function RoomFilters() {
     >
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="room-filters-title" className="text-lg font-semibold text-slate-950">
-          Фильтры аудиторий
+          <span className="hidden md:inline">Фильтры аудиторий</span>
+          <button type="button" className="min-h-11 md:hidden" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>Фильтры {expanded ? "−" : "+"}</button>
         </h2>
         <button
           type="button"
           onClick={() => router.replace(pathname, { scroll: false })}
-          className="min-h-10 rounded-lg px-3 text-sm font-medium text-blue-700 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+          className="min-h-11 rounded-lg px-3 text-sm font-medium text-blue-700 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
         >
           Сбросить
         </button>
       </div>
 
-      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      <div className={(expanded ? "grid" : "hidden") + " gap-5 md:grid md:grid-cols-2 lg:grid-cols-3"}>
         <label className="flex flex-col gap-2 text-sm font-medium text-slate-700">
           Корпус
           <select
@@ -93,7 +96,7 @@ export default function RoomFilters() {
           <legend className="mb-2 text-sm font-medium text-slate-700">Оборудование</legend>
           <div className="flex flex-wrap gap-x-4 gap-y-2">
             {equipmentOptions.map((option) => (
-              <label key={option.value} className="inline-flex min-h-8 items-center gap-2 text-sm text-slate-700">
+              <label key={option.value} className="inline-flex min-h-11 items-center gap-2 text-sm text-slate-700">
                 <input
                   type="checkbox"
                   checked={selectedEquipment.has(option.value)}

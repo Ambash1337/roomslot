@@ -20,6 +20,9 @@ export function buildIcalEvent(b: {
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
     "PRODID:-//RoomSlot//REU//RU",
+    "BEGIN:VTIMEZONE", "TZID:Europe/Moscow", "BEGIN:STANDARD",
+    "DTSTART:20141026T020000", "TZOFFSETFROM:+0400", "TZOFFSETTO:+0300",
+    "END:STANDARD", "END:VTIMEZONE",
     "BEGIN:VEVENT",
     `UID:booking-${b.id}@roomslot.local`,
     `DTSTAMP:${stamp}`,
@@ -31,5 +34,14 @@ export function buildIcalEvent(b: {
     "END:VEVENT",
     "END:VCALENDAR",
     "",
-  ].join("\r\n");
+  ].map(line => {
+    let folded = "", bytes = 0;
+    for (const char of line) {
+      const size = Buffer.byteLength(char);
+      if (bytes + size > 75) { folded += "\r\n "; bytes = 1; }
+      folded += char;
+      bytes += size;
+    }
+    return folded;
+  }).join("\r\n");
 }

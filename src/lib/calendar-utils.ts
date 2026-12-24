@@ -10,8 +10,10 @@ export const SLOTS = Array.from({ length: 26 }, (_, i) => {
 export function isoToGridRows(startAt: string, endAt: string) {
   const toMin = (iso: string) =>
     Number(iso.slice(11, 13)) * 60 + Number(iso.slice(14, 16));
-  const rowStart = Math.floor((toMin(startAt) - WORK_START_MIN) / STEP_MIN) + 1;
-  const rowSpan = Math.max(1, Math.ceil((toMin(endAt) - toMin(startAt)) / STEP_MIN));
+  const start = Math.max(WORK_START_MIN, toMin(startAt));
+  const end = Math.min(WORK_END_MIN, toMin(endAt));
+  const rowStart = Math.floor((start - WORK_START_MIN) / STEP_MIN) + 1;
+  const rowSpan = Math.max(1, Math.ceil((end - start) / STEP_MIN));
 
   return { rowStart, rowSpan };
 }

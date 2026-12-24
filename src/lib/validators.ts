@@ -21,7 +21,8 @@ export const CreateBookingSchema = z
     const sHour = Number(v.startAt.slice(11, 13));
     const eHour = Number(v.endAt.slice(11, 13));
     const eMin = Number(v.endAt.slice(14, 16));
-    return sHour >= 8 && (eHour < 21 || (eHour === 21 && eMin === 0));
+    return v.startAt.slice(0, 10) === v.endAt.slice(0, 10) &&
+      z.iso.date().safeParse(v.startAt.slice(0, 10)).success && sHour >= 8 && (eHour < 21 || (eHour === 21 && eMin === 0));
   }, {
     message: "Бронирование доступно с 08:00 до 21:00",
     path: ["startAt"],
