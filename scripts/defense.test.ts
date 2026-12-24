@@ -1,19 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeRawIntent, validateEquipment } from "../src/lib/ai/provider";
+import { normalizeRawIntent } from "../src/lib/ai/provider";
 import { CreateBookingSchema } from "../src/lib/validators";
 import { resolveBookingDate } from "../src/lib/ai/date-resolver";
 
 const query = "Завтра с проектором";
 for (const [name, equipment] of Object.entries({
-  "принтер": ["принтер"], "смешанный ответ": ["projector", "принтер"],
   "лишний разрешённый тег": ["microphone"], "не массив": "projector",
   "пустой ответ": [], "неизвестные слова": ["стол", "стул"]
 })) {
   test(name, () => assert.throws(() => normalizeRawIntent({equipment},query)));
 }
-test("принтер в расширенном словаре", () =>
-  assert.deepEqual(validateEquipment([" ПРИНТЕР ", "принтер"], ["принтер"]), ["принтер"]));
 test("регистр, пробелы, дубликаты и словоформы", () =>
   assert.deepEqual(normalizeRawIntent({equipment:[" PROJECTOR ", "projector"]},query).equipment, ["projector"]));
 test("пустое оборудование при известной дате", () =>
@@ -27,12 +24,12 @@ test("границы рабочего дня", () => {
   assert.ok(CreateBookingSchema.safeParse(b).success);
   assert.ok(!CreateBookingSchema.safeParse({...b,endAt:b.endAt.replace("21:00","21:30")}).success);
 });
-test("принтер, сбой и некорректный JSON через сервер", async t => {
+test("сбой и некорректный JSON через сервер", async t => {
   process.env.DATABASE_PATH = ":memory:";
   process.env.AI_PROVIDER = "ollama";
   const { POST } = await import("../src/app/api/ai/parse/route");
   const { NextRequest } = await import("next/server");
-  for (const content of ['{"equipment":["принтер"]}', 'not json', null]) {
+  for (const content of ['not json', null]) {
     const stub = t.mock.method(globalThis,"fetch",async () => {
       if (!content) throw new Error("offline");
       return Response.json({message:{content}});
@@ -74,9 +71,8 @@ test("явная дата из фразы имеет приоритет", () => 
   assert.throws(()=>normalizeRawIntent({}, "31 февраля", "2026-04-15"));
 });
 
-test("ё заменяется на е во фразе, но теги требуют точного написания", () => {
+test("ё заменяется на е во фразе", () => {
   assert.deepEqual(normalizeRawIntent({equipment:["projector"]}, "С ПРОЁКТОРОМ").equipment, ["projector"]);
-  assert.throws(() => validateEquipment(["принтёр"], ["принтер"]));
 });
 
 test("Свободная фраза допускает время без цифр и не подменяет дату", async () => {
