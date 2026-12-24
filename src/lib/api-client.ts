@@ -19,7 +19,11 @@ async function req<T>(url: string, init?: RequestInit): Promise<T> {
   }
 
   const res = await fetch(url, { ...init, headers });
-  const data: unknown = await res.json().catch(() => ({}));
+  const data: unknown = await res.json().catch(() => {
+    if (init?.signal?.aborted) throw init.signal.reason;
+    if (res.ok) throw new ApiError(502, "BAD_JSON", "Сервер вернул неверный формат данных");
+    return {};
+  });
 
   if (!res.ok) {
     const error =

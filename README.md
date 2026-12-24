@@ -4,12 +4,18 @@
 
 Курсовая работа по дисциплине «Интернет-программирование», группа `15.27Д-ИВТ01/23б` (РЭУ им. Г.В. Плеханова).
 
+## Быстрый старт для команды
+
+- [Развёртывание из Git на Windows для ИИ-агента](docs/windows-agent.md)
+- [Отдельный сценарий демонстрации на 6 минут](docs/demo.md)
+- [Карта кода и подготовка к защите](docs/defense.md)
+
 ## Стек
 
 - **Frontend / Fullstack:** Next.js (App Router), React, TypeScript, Tailwind CSS
-- **API & Валидация:** Node.js 20+, Route Handlers, Zod
+- **API & Валидация:** Node.js 22+, Route Handlers, Zod
 - **База данных:** SQLite 3 (WAL-режим) через `better-sqlite3`
-- **ИИ-модуль:** Ollama (`qwen2.5:1.5b`) с Structured Outputs, плюс режимы `mock` и `cloud`
+- **ИИ-модуль:** Ollama (`qwen2.5:7b`) с Structured Outputs, плюс режимы `mock` и `cloud`
 - **Деплой:** Docker, Docker Compose, Nginx, Let's Encrypt (Certbot)
 
 ## Команда и распределение ролей
@@ -25,42 +31,43 @@
 - **Экраны:** `/` (каталог и ИИ-ввод), `/calendar` (недельная сетка), `/rooms/[id]` (карточка аудитории), `/book` (форма бронирования), `/bookings` (список и отмена броней).
 - **API:** `GET /api/rooms`, `GET /api/rooms/:id`, `GET /api/bookings`, `POST /api/bookings`, `PATCH /api/bookings/:id/cancel`, `GET /api/bookings/:id/ical`, `POST /api/ai/parse`.
 
-## Локальный запуск (dev)
+## Локальный запуск
 
-Требуется **Node.js 20 LTS** (или 22 LTS).
+Из корня этой версии проекта в PowerShell с Node 24, Git и запущенной Ollama выполните
 
-```bash
-git clone [https://github.com/Ambash1337/roomslot.git](https://github.com/Ambash1337/roomslot.git)
-cd roomslot
-cp .env.example .env
-npm install
-npm run seed
-npm run dev
+```powershell
+npm.cmd ci
+npm.cmd run init:demo
+ollama pull qwen2.5:7b
+npm.cmd test
+npm.cmd run build:demo
+npm.cmd start
 ```
 
-После запуска приложение доступно на `http://localhost:3000`. Сидер создаёт 8 аудиторий и 64 бесконфликтные синтетические брони (72 записи).
+В macOS и Linux замените npm.cmd на npm. Откройте http://127.0.0.1:3000. При следующем запуске достаточно Ollama и npm start. Для разработки используйте npm run dev. Инициализация сохраняет существующую БД. На чистой установке создаются 8 аудиторий и 64 демоброни. Команда npm run seed очищает все три таблицы.
 
 ### Переключение режима ИИ (`.env`)
 
-- `AI_PROVIDER=mock` — локальный парсер на регулярках без запуска нейросети (по умолчанию).
-- `AI_PROVIDER=ollama` — локальная модель через Ollama (`OLLAMA_URL`, `OLLAMA_MODEL=qwen2.5:1.5b`).
+- `AI_PROVIDER=mock` — локальный парсер на регулярках без запуска нейросети (для тестов).
+- `AI_PROVIDER=ollama` — по умолчанию, локальная модель через Ollama (`OLLAMA_URL`, `OLLAMA_MODEL=qwen2.5:7b`).
 - `AI_PROVIDER=cloud` — любой OpenAI-совместимый API (`CLOUD_AI_URL`, `CLOUD_AI_API_KEY`, `CLOUD_AI_MODEL`).
 
 ## Запуск в Docker (VPS / production)
 
 ```bash
-cp .env.example .env
+cp -n .env.example .env
 # Укажите в .env:
 # AI_PROVIDER=ollama
 # OLLAMA_URL=http://ollama:11434
 # DATABASE_PATH=/app/data/roomslot.db
 
 docker compose up -d --build
-docker exec -it roomslot-ollama ollama pull qwen2.5:1.5b
-docker exec -it roomslot-app npx tsx scripts/seed.ts
+docker exec -it roomslot-ollama ollama pull qwen2.5:7b
+# Только при первом запуске на новом пустом томе!
+docker compose run --rm --build seed
 ```
 
-Конфигурация обратного прокси с HTTPS и лимитом частоты запросов к `/api/ai/parse` (`5r/m`, `burst=3`, HTTP `429`) лежит в `deploy/nginx.conf`.
+Конфигурация обратного прокси с HTTPS и лимитом частоты запросов к `/api/ai/parse` (`5r/m`, `burst=4`, HTTP `429`) лежит в `deploy/nginx.conf`.
 
 ## Проверка и тестирование
 

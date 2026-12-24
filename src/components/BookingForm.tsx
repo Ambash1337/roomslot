@@ -11,6 +11,8 @@ interface BookingFormProps {
   initialEnd?: string;
   initialAttendees?: string;
   source?: string;
+  notes: string[];
+  equipment?: string;
 }
 
 function endTimeAfterOneHour(start: string) {
@@ -41,7 +43,8 @@ export default function BookingForm({
   initialDate = "",
   initialStart = "10:00",
   initialEnd,
-  initialAttendees = "1",
+  initialAttendees,
+  notes, equipment,
   source = "manual",
 }: BookingFormProps) {
   const aiFilled = source === "ai";
@@ -52,7 +55,7 @@ export default function BookingForm({
   const [date, setDate] = useState(initialDate);
   const [start, setStart] = useState(initialStart);
   const [end, setEnd] = useState(initialEnd || endTimeAfterOneHour(initialStart));
-  const [attendees, setAttendees] = useState(initialAttendees);
+  const [attendees, setAttendees] = useState(initialAttendees ?? "1");
   const [title, setTitle] = useState("");
   const [organizerName, setOrganizerName] = useState("");
   const [organizerContact, setOrganizerContact] = useState("");
@@ -84,7 +87,8 @@ export default function BookingForm({
     event.preventDefault();
     setErrorMessage("");
     setAlternatives([]);
-    setCreatedId(null);
+    if (isSubmitting) return;
+    if (end <= start) return setErrorMessage("Окончание должно быть позже начала.");
     setIsSubmitting(true);
 
     try {
@@ -111,6 +115,9 @@ export default function BookingForm({
     }
   }
 
+  const selected = rooms.find(room => String(room.id) === roomId);
+  const missing = equipment?.split(",").filter(tag => !selected?.equipment.some(item => item === tag));
+
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
       {createdId !== null && (
@@ -122,6 +129,7 @@ export default function BookingForm({
           >
             Скачать .ics
           </a>
+          <a className="ml-4 underline" href="/bookings">Мои брони</a>
         </div>
       )}
 
@@ -137,9 +145,13 @@ export default function BookingForm({
         </p>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-5">
+      {createdId === null && <form onSubmit={handleSubmit} className="space-y-5" onChange={() => { setAlternatives([]); setErrorMessage(""); }}>
+        <p>Время московское · 08:00–21:00 · шаг 30 минут</p>
+        {aiFilled && !initialRoomId && <p>Подходящая аудитория не найдена. Проверьте условия.</p>}
+        {equipment && <p>Оборудование по запросу: {equipment} <AiBadge /></p>}
+        {notes.map((note,i) => <p key={i} className="text-sm text-blue-800">{note}</p>)}
         <label className="block text-sm font-medium text-slate-700">
-          Аудитория{aiFilled && <AiBadge />}
+          Аудитория{aiFilled && initialRoomId && <AiBadge />}
           <select
             required
             value={roomId}
@@ -160,6 +172,7 @@ export default function BookingForm({
           </select>
         </label>
 
+        {selected && !!missing?.length && <p role="status" className="text-amber-900">В аудитории нет: {missing.join(", ")}. Проверьте выбор.</p>}
         {alternatives.length > 0 && (
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
             <h2 className="text-sm font-semibold text-amber-950">Свободные альтернативы</h2>
@@ -234,7 +247,7 @@ export default function BookingForm({
             />
           </label>
           <label className="block text-sm font-medium text-slate-700">
-            Участники{aiFilled && <AiBadge />}
+            Участники{aiFilled && initialAttendees && <AiBadge />}
             <input
               required
               type="number"
@@ -253,7 +266,7 @@ export default function BookingForm({
             <input
               required
               type="time"
-              step={1800}
+              min="08:00" max="21:00" step={1800}
               value={start}
               onChange={(event) => setStart(event.target.value)}
               className="mt-2 min-h-12 w-full rounded-xl border border-slate-300 px-3 text-base font-normal text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
@@ -264,7 +277,7 @@ export default function BookingForm({
             <input
               required
               type="time"
-              step={1800}
+              min="08:00" max="21:00" step={1800}
               value={end}
               onChange={(event) => setEnd(event.target.value)}
               className="mt-2 min-h-12 w-full rounded-xl border border-slate-300 px-3 text-base font-normal text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
@@ -274,12 +287,12 @@ export default function BookingForm({
 
         <button
           type="submit"
-          disabled={isSubmitting || roomsLoading || roomsError || !roomId}
+          disabled={isSubmitting || roomsLoading || roomsError || !selected}
           className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-blue-700 px-5 font-semibold text-white transition hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300 sm:w-auto"
         >
           {isSubmitting ? "Создаём бронь…" : "Забронировать"}
         </button>
-      </form>
+      </form>}
     </section>
   );
 }

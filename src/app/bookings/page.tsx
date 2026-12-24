@@ -25,8 +25,7 @@ export default function BookingsPage() {
   useEffect(() => {
     const controller = new AbortController();
     const params = new URLSearchParams({ status });
-    setLoading(true);
-    setErrorMessage("");
+
 
     api
       .getBookings(params, controller.signal)
@@ -54,6 +53,7 @@ export default function BookingsPage() {
 
     try {
       await api.cancelBooking(booking.id);
+      setLoading(true);
       setReloadKey((current) => current + 1);
     } catch (error) {
       setErrorMessage(
@@ -72,7 +72,7 @@ export default function BookingsPage() {
         <p className="text-sm font-medium text-blue-700">Управление встречами</p>
         <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-950">Мои бронирования</h1>
         <p className="mt-3 text-base leading-7 text-slate-600">
-          Найдите бронь, скачайте приглашение или отмените встречу.
+          Общий список без авторизации. Найдите бронь, скачайте приглашение или отмените встречу.
         </p>
       </header>
 
@@ -82,7 +82,7 @@ export default function BookingsPage() {
             Статус
             <select
               value={status}
-              onChange={(event) => setStatus(event.target.value as StatusFilter)}
+              onChange={(event) => { setLoading(true); setBookings([]); setErrorMessage(""); setStatus(event.target.value as StatusFilter); }}
               className="mt-2 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-base font-normal text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
             >
               <option value="confirmed">Подтверждённые</option>
@@ -160,18 +160,18 @@ export default function BookingsPage() {
                     </td>
                     <td className="px-4 py-4">
                       <div className="flex flex-wrap gap-2">
-                        <a
+                        {booking.status === "confirmed" && <a
                           href={`/api/bookings/${booking.id}/ical`}
-                          className="inline-flex min-h-10 items-center rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+                          className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
                         >
                           Скачать .ics
-                        </a>
+                        </a>}
                         {booking.status === "confirmed" && (
                           <button
                             type="button"
                             disabled={cancelingId === booking.id}
                             onClick={() => cancelBooking(booking)}
-                            className="inline-flex min-h-10 items-center rounded-lg border border-rose-200 px-3 text-xs font-semibold text-rose-800 hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-700 disabled:cursor-wait disabled:opacity-60"
+                            className="inline-flex min-h-11 items-center rounded-lg border border-rose-200 px-3 text-xs font-semibold text-rose-800 hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-700 disabled:cursor-wait disabled:opacity-60"
                           >
                             {cancelingId === booking.id ? "Отменяем…" : "Отменить"}
                           </button>

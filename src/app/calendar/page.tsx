@@ -1,6 +1,9 @@
 import WeekGrid from "@/components/WeekGrid";
 
-export default function CalendarPage() {
+import { connection } from "next/server";
+
+export default async function CalendarPage() {
+  await connection();
   return (
     <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
       <header className="max-w-3xl">

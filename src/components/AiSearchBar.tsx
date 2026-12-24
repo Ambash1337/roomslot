@@ -21,7 +21,11 @@ export default function AiSearchBar() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const normalizedQuery = query.trim();
+    await search(query);
+  }
+
+  async function search(value: string) {
+    const normalizedQuery = value.trim();
     if (!normalizedQuery || status === "loading") return;
 
     setStatus("loading");
@@ -44,10 +48,13 @@ export default function AiSearchBar() {
         params.set("attendees", String(result.parsed.attendeesCount));
       }
 
+      params.set("equipment", result.parsed.equipment.join(","));
+      result.parsed.assumptions.forEach(note => params.append("note", note));
       setStatus("parsed");
       router.push(`/book?${params.toString()}`);
     } catch (error) {
       setStatus("error");
+      setCanFillManually(true);
       if (error instanceof ApiError && (error.status === 429 || error.status === 504)) {
         setErrorMessage(
           error.status === 429
@@ -59,7 +66,7 @@ export default function AiSearchBar() {
       }
 
       setErrorMessage(
-        error instanceof Error ? error.message : "Не удалось разобрать запрос. Попробуйте ещё раз.",
+        error instanceof ApiError ? error.message : "Не удалось разобрать запрос. Попробуйте ещё раз.",
       );
     }
   }
@@ -109,8 +116,9 @@ export default function AiSearchBar() {
             <button
               key={example}
               type="button"
-              onClick={() => setQuery(example)}
-              className="min-h-10 rounded-full border border-slate-200 bg-slate-50 px-3 text-left text-sm text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+              disabled={status === "loading"}
+              onClick={() => { setQuery(example); void search(example); }}
+              className="min-h-11 rounded-full border border-slate-200 bg-slate-50 px-3 text-left text-sm text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
             >
               {example}
             </button>

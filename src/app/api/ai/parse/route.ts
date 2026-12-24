@@ -88,6 +88,9 @@ function buildParsedIntent(
         assumptions.push("Время не указано — установлен интервал 10:00–11:00");
     }
 
+    if (raw.start_time) {
+        assumptions.push(`ИИ предложил начало в ${startTime} по Москве. Проверьте время перед бронированием.`);
+    }
     return {
         date,
         startTime,
@@ -201,7 +204,7 @@ export async function POST(req: NextRequest) {
             ? body.referenceDate
             : getMoscowDateIso();
 
-    const cacheKey = buildAiCacheKey(refDate, rawQuery);
+    const cacheKey = (process.env.AI_PROVIDER || "ollama") + ":" + buildAiCacheKey(refDate, rawQuery);
     const cached = aiParseCache.get(cacheKey);
 
     if (cached) {
@@ -226,11 +229,13 @@ export async function POST(req: NextRequest) {
         return NextResponse.json(response);
     }
 
-    const configuredProvider = (process.env.AI_PROVIDER || "mock").toLowerCase();
+    const configuredProvider = (process.env.AI_PROVIDER || "ollama").toLowerCase();
 
     try {
         const { provider, raw } = await parseWithProvider(rawQuery, refDate);
         const parsed = buildParsedIntent(raw, refDate);
+        if (parsed.startTime < "08:00" || parsed.endTime > "21:00" || parsed.endTime <= parsed.startTime)
+            throw new AiProviderError("Уточните время в пределах 08:00–21:00.");
         aiParseCache.set(cacheKey, parsed);
 
         const recommendedRoom = findRecommendedRoom(parsed);
