@@ -65,11 +65,14 @@ function buildParsedIntent(
     } else if (raw.start_time) {
         const startMin = roundToHalfHour(toMinutes(raw.start_time));
         const duration = raw.duration_minutes ?? 60;
-        if (raw.duration_minutes === null) {
+        startTime = fromMinutes(startMin);
+        endTime = fromMinutes(startMin + roundToHalfHour(duration));
+        const actual = toMinutes(endTime) - toMinutes(startTime);
+        if (actual < duration && endTime === "21:00") {
+            assumptions.push(`До закрытия в 21:00 доступно только ${actual} мин. Проверьте длительность.`);
+        } else if (raw.duration_minutes === null) {
             assumptions.push("Длительность не указана — установлено 60 минут");
         }
-        startTime = fromMinutes(startMin);
-        endTime = fromMinutes(Math.max(startMin + 30, startMin + duration));
     } else if (raw.time_of_day === "morning") {
         startTime = "10:00";
         endTime = "11:30";

@@ -1,6 +1,6 @@
 {
   "body": {
-    "model": "qwen2.5:1.5b",
+    "model": "qwen2.5:7b",
     "stream": false,
     "format": {
       "type": "object",
@@ -73,7 +73,8 @@
     "keep_alive": "30m",
     "options": {
       "temperature": 0,
-      "num_predict": 256
+      "num_predict": 256,
+      "num_gpu": 0
     },
     "messages": [
       {
@@ -87,20 +88,20 @@
     ]
   },
   "response": {
-    "model": "qwen2.5:1.5b",
-    "created_at": "2026-12-24T18:35:26.583141Z",
+    "model": "qwen2.5:7b",
+    "created_at": "2026-12-25T18:00:35.467063Z",
     "message": {
       "role": "assistant",
-      "content": "{\n  \"exact_date\": null,\n  \"date_offset_days\": 1,\n  \"target_weekday\": null,\n  \"start_time\": \"14:00\",\n  \"end_time\": null,\n  \"duration_minutes\": null,\n  \"time_of_day\": \"afternoon\",\n  \"attendees_count\": 4,\n  \"equipment\": [\n    \"projector\"\n  ]\n}"
+      "content": "{\n    \"exact_date\": null,\n    \"date_offset_days\": 1,\n    \"target_weekday\": null,\n    \"start_time\": \"14:30\",\n    \"end_time\": null,\n    \"duration_minutes\": null,\n    \"time_of_day\": null,\n    \"attendees_count\": 4,\n    \"equipment\": [\"projector\"]\n}"
     },
     "done": true,
     "done_reason": "stop",
-    "total_duration": 971437458,
-    "load_duration": 2201333,
+    "total_duration": 7622443458,
+    "load_duration": 969333,
     "prompt_eval_count": 754,
-    "prompt_eval_cached_count": 735,
-    "prompt_eval_duration": 65364000,
-    "eval_count": 84,
-    "eval_duration": 899982000
+    "prompt_eval_cached_count": 512,
+    "prompt_eval_duration": 3473635000,
+    "eval_count": 78,
+    "eval_duration": 4140983000
   }
 }

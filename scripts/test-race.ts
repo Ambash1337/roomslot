@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+const base = process.env.ROOMSLOT_URL || "http://localhost:3000";
 const day = new Date(Date.now()+30*86400000).toISOString().slice(0,10);
 const payload = {
   roomId: 1,
@@ -12,10 +13,10 @@ const payload = {
 };
 
 async function run() {
-  const {rooms} = await (await fetch("http://localhost:3000/api/rooms")).json();
+  const {rooms} = await (await fetch(base + "/api/rooms")).json();
   payload.roomId = rooms[0].id;
   const reqs = Array.from({ length: 15 }, () =>
-    fetch("http://localhost:3000/api/bookings", {
+    fetch(base + "/api/bookings", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
@@ -24,7 +25,7 @@ async function run() {
   const results = await Promise.all(reqs);
   const statuses = results.map(r=>r.status);
   for(const r of results.filter(r=>r.status===201))
-    await fetch("http://localhost:3000/api/bookings/"+r.id+"/cancel",{method:"PATCH"});
+    await fetch(base + "/api/bookings/"+r.id+"/cancel",{method:"PATCH"});
   assert.equal(statuses.filter(s=>s===201).length,1);
   assert.equal(statuses.filter(s=>s===409).length,14);
   console.log("Statuses:", statuses);

@@ -215,7 +215,7 @@ export async function callOllama(
     referenceDate = new Date().toISOString().slice(0, 10)
 ): Promise<RawParsedIntent> {
     const baseUrl = (process.env.OLLAMA_URL || "http://localhost:11434").replace(/\/$/, "");
-    const model = process.env.OLLAMA_MODEL || "qwen2.5:1.5b";
+    const model = process.env.OLLAMA_MODEL || "qwen2.5:7b";
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), AI_TIMEOUT_MS);
@@ -230,7 +230,7 @@ export async function callOllama(
                 stream: false,
                 format: schemaFor(query),
                 keep_alive: "30m",
-                options: { temperature: 0, num_predict: 256 },
+                options: { temperature: 0, num_predict: 256, num_gpu: 0 },
                 messages: [
                     { role: "system", content: buildSystemPrompt(referenceDate) },
                     { role: "user", content: query },

@@ -12,7 +12,7 @@ const examples = [
 ] as const;
 
 async function main() {
-  console.log(process.env.OLLAMA_MODEL || "qwen2.5:1.5b");
+  console.log(process.env.OLLAMA_MODEL || "qwen2.5:7b");
   for (const [phrase, expected] of examples) {
     const start = Date.now();
     try {

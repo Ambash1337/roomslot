@@ -1,7 +1,9 @@
 import { db } from "../src/lib/db";
 import { createBookingSafe } from "../src/lib/bookings-repo";
 
-db.exec("DELETE FROM ai_parse_logs; DELETE FROM bookings; DELETE FROM rooms;");
+if (db.prepare("SELECT 1 FROM rooms UNION ALL SELECT 1 FROM bookings UNION ALL SELECT 1 FROM ai_parse_logs LIMIT 1").get()) {
+  throw new Error("База уже содержит записи. Инициализация отменена без удаления данных.");
+}
 
 const rooms = [
   ["3-204", "Переговорная «Север»", "3", 2, 6, ["projector", "whiteboard"]],

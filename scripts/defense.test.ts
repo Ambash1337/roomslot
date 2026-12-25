@@ -97,3 +97,24 @@ test("Общий интервал после обеда применяется �
   assert.equal(result.start_time, null);
   assert.equal(normalizeRawIntent({start_time:"15:00"}, "после обеда в 15:00").start_time,"15:00");
 });
+
+test("Запрос Ollama использует CPU, поздняя встреча ограничена закрытием", async t => {
+  process.env.DATABASE_PATH = ":memory:";
+  process.env.AI_PROVIDER = "ollama";
+  const { POST } = await import("../src/app/api/ai/parse/route");
+  const { NextRequest } = await import("next/server");
+  let gpu;
+  t.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) => {
+    gpu = JSON.parse(String(init.body)).options.num_gpu;
+    return Response.json({message:{content:JSON.stringify({start_time:"20:30"})}});
+  });
+  const res = await POST(new NextRequest("http://localhost/api/ai/parse", {
+    method: "POST", body: JSON.stringify({query:"Сегодня в 20:30"})
+  }));
+  assert.equal(gpu, 0);
+  assert.equal(res.status, 200);
+  const {parsed} = await res.json();
+  assert.equal(parsed.endTime, "21:00");
+  assert.match(parsed.assumptions.join(" "), /30 мин/);
+  assert.doesNotMatch(parsed.assumptions.join(" "), /60 минут/);
+});
