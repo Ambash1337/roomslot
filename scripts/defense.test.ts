@@ -118,3 +118,31 @@ test("Запрос Ollama использует CPU, поздняя встреч�
   assert.match(parsed.assumptions.join(" "), /30 мин/);
   assert.doesNotMatch(parsed.assumptions.join(" "), /60 минут/);
 });
+
+test("Обратные и нулевые интервалы не превращаются в бронь на полчаса", async t => {
+  process.env.DATABASE_PATH = ":memory:";
+  process.env.AI_PROVIDER = "ollama";
+  const { POST } = await import("../src/app/api/ai/parse/route");
+  const { NextRequest } = await import("next/server");
+  const send = (query: string) => POST(new NextRequest("http://localhost/api/ai/parse", {
+    method: "POST", body: JSON.stringify({ query }),
+  }));
+  const stub = t.mock.method(globalThis, "fetch", async () =>
+    Response.json({message:{content:JSON.stringify({start_time:"18:00",end_time:"17:00"})}}));
+  for (const query of ["Завтра с 18:00 до 17:00", "18:00–18:00", "с 10:00 по 9:30"]) {
+    const res = await send(query);
+    assert.equal(res.status, 400);
+    assert.equal((await res.json()).error.code, "INVALID_INTERVAL");
+  }
+  assert.equal(stub.mock.callCount(), 0);
+  const reverse = await send("завтра с шести вечера до пяти вечера");
+  assert.equal(reverse.status, 400);
+  assert.equal((await reverse.json()).error.code, "INVALID_INTERVAL");
+  assert.equal(stub.mock.callCount(), 1);
+  stub.mock.mockImplementation(async () =>
+    Response.json({message:{content:JSON.stringify({start_time:"09:30",end_time:"10:00"})}}));
+  const valid = await send("завтра с 9:30 до 10:00");
+  assert.equal(valid.status, 200);
+  const { parsed } = await valid.json();
+  assert.deepEqual([parsed.startTime, parsed.endTime], ["09:30", "10:00"]);
+});

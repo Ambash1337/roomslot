@@ -28,6 +28,15 @@ function toMinutes(hm: string): number {
     return h * 60 + m;
 }
 
+function invalidInterval() {
+    return NextResponse.json({
+        error: {
+            code: "INVALID_INTERVAL",
+            message: "Время окончания должно быть позже начала. Уточните интервал, например с 18:00 до 19:00.",
+        },
+    }, { status: 400 });
+}
+
 function fromMinutes(total: number): string {
     const clamped = Math.max(WORK_START_MIN, Math.min(WORK_END_MIN, total));
     const h = Math.floor(clamped / 60);
@@ -201,6 +210,10 @@ export async function POST(req: NextRequest) {
         );
     }
 
+    // Reject an explicit reversed range even if the model would omit or change its end.
+    const range = rawQuery.match(/(?<!\d)([01]?\d:[0-5]\d)\s*(?:до|по|[-–—])\s*([01]?\d:[0-5]\d)(?!\d)/iu);
+    if (range && toMinutes(range[2]) <= toMinutes(range[1])) return invalidInterval();
+
     const refDate =
         typeof body?.referenceDate === "string" &&
             /^\d{4}-\d{2}-\d{2}$/.test(body.referenceDate)
@@ -236,6 +249,9 @@ export async function POST(req: NextRequest) {
 
     try {
         const { provider, raw } = await parseWithProvider(rawQuery, refDate);
+        if (raw.start_time && raw.end_time && toMinutes(raw.end_time) <= toMinutes(raw.start_time)) {
+            return invalidInterval();
+        }
         const parsed = buildParsedIntent(raw, refDate);
         if (parsed.startTime < "08:00" || parsed.endTime > "21:00" || parsed.endTime <= parsed.startTime)
             throw new AiProviderError("Уточните время в пределах 08:00–21:00.");
